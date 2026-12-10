@@ -250,7 +250,7 @@ export const Layout: React.FC<LayoutProps> = ({
           <BookOpen className="w-4 h-4 text-[#6633d9] shrink-0" />
           <div className="min-w-0">
             <p className="text-xs font-semibold text-slate-800 truncate">Edição RCS Prime</p>
-            <p className="text-[11px] text-slate-500 truncate">Matemática &amp; Radiologia</p>
+            <p className="text-[11px] text-slate-500 truncate">Todas as Matérias &amp; ENEM</p>
           </div>
         </div>
       </div>
