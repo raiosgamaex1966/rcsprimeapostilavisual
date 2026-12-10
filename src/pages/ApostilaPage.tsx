@@ -1067,30 +1067,43 @@ export const ApostilaPage: React.FC<ApostilaPageProps> = ({
                     </button>
                   </div>
 
-                  {mode === 'external' ? (
-                    <p className="text-xs text-slate-500">
-                      No modo Semi-Automático, envie sua foto ou logomarca junto ao prompt na IA externa escolhida.
-                    </p>
-                  ) : (
-                    <div className="flex items-center gap-3">
-                      <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-dashed border-[#c4b5fd] bg-violet-50/50 text-[#6633d9] text-sm font-semibold cursor-pointer">
-                        <Upload className="w-4 h-4" />
-                        <span>Enviar foto ou logomarca (PNG, JPG ou WEBP)</span>
-                        <input
-                          type="file"
-                          accept="image/png,image/jpeg,image/webp"
-                          onChange={(e) => handleMediaUpload(e.target.files?.[0])}
-                          className="hidden"
-                        />
-                      </label>
-                      {form.personalizationDataUrl && (
+                  <div className="flex flex-wrap items-center gap-3">
+                    <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-dashed border-[#c4b5fd] bg-violet-50/50 hover:bg-violet-50 text-[#6633d9] text-sm font-semibold cursor-pointer">
+                      <Upload className="w-4 h-4" />
+                      <span>
+                        {form.personalizationDataUrl
+                          ? 'Trocar foto ou logomarca'
+                          : 'Enviar foto ou logomarca (PNG, JPG ou WEBP)'}
+                      </span>
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                        onChange={(e) => handleMediaUpload(e.target.files?.[0])}
+                        className="hidden"
+                      />
+                    </label>
+                    {form.personalizationDataUrl && (
+                      <div className="flex items-center gap-2">
                         <img
                           src={form.personalizationDataUrl}
                           alt="Prévia"
-                          className="w-10 h-10 rounded-lg object-cover border border-slate-200"
+                          className="w-11 h-11 rounded-lg object-cover border border-slate-200"
                         />
-                      )}
-                    </div>
+                        <button
+                          type="button"
+                          onClick={() => updateForm('personalizationDataUrl', undefined)}
+                          className="text-xs text-rose-600 hover:underline cursor-pointer"
+                        >
+                          Remover
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  {mode === 'external' && (
+                    <p className="text-xs text-slate-500">
+                      No modo Semi-Automático, além de anexar aqui para referência, lembre-se de enviar sua foto ou logomarca junto ao prompt na IA externa (Google Flow, Gemini ou ChatGPT).
+                    </p>
                   )}
                 </div>
               )}
