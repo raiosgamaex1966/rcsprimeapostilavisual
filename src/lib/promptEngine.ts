@@ -189,7 +189,14 @@ export function suggestPageTopicsLocal(form: BookletFormState): string[] {
     `Atividades Práticas e Revisão Final`,
   ];
 
-  return Array.from({ length: count }, (_, i) => genericPlan[i] || `Página ${i + 1}: Aprofundamento em ${theme}`);
+  return Array.from({ length: count }, (_, i) => {
+    if (i === 0) return `Capa: ${theme}`;
+    if (form.contentModel === 'comics') {
+      if (i === count - 1) return `${theme} — Desfecho (${i})`;
+      return `${theme} — Desenvolvimento da História (${i})`;
+    }
+    return genericPlan[i] || `Página ${i + 1}: Aprofundamento em ${theme}`;
+  });
 }
 
 export function suggestPageDetailsLocal(topics: string[], form: BookletFormState): string[] {
@@ -259,58 +266,90 @@ export function buildBookletPages(form: BookletFormState): GeneratedPageItem[] {
       };
     }
 
+    const isCover = idx === 0 && /^capa\b/i.test(topic.trim());
+    const contentPageNum = idx; // Capa = 0 (sem número), primeira página de conteúdo = 1
+    const isComics = form.category === 'general' && form.contentModel === 'comics';
+
     const contextLines: string[] = [];
     if (form.category === 'school') {
       contextLines.push(
-        `Disciplina: ${form.subject} | Nível: ${form.educationLevel}${form.grade ? ` | Série/Ano: ${form.grade}` : ''}.`
+        `DISCIPLINA: ${form.subject} | NÍVEL: ${form.educationLevel}${form.grade ? ` | SÉRIE/ANO: ${form.grade}` : ''}.`
       );
     } else {
       const modelLabel = CONTENT_MODELS.find((c) => c.id === form.contentModel)?.label || 'Geral';
-      contextLines.push(`Modelo de conteúdo: ${modelLabel}.`);
-      if (form.targetAudience) contextLines.push(`Público-alvo: ${form.targetAudience}.`);
-      if (form.objective) contextLines.push(`Objetivo pedagógico: ${form.objective}.`);
+      contextLines.push(`MODELO VISUAL: ${modelLabel}.`);
+      if (form.targetAudience) contextLines.push(`PÚBLICO-ALVO: ${form.targetAudience}.`);
+      if (form.objective) contextLines.push(`OBJETIVO DA APOSTILA: ${form.objective}.`);
     }
 
     const domainHints: string[] = [];
-    if (
-      form.subject.toLowerCase().includes('matemática') ||
-      form.contentModel === 'mathematics'
-    ) {
+    const isMathContext =
+      (form.category === 'school' &&
+        (form.subject.toLowerCase().includes('matemática') ||
+          form.subject.toLowerCase().includes('raciocínio'))) ||
+      (form.category === 'general' && form.contentModel === 'mathematics');
+    const isRadContext =
+      (form.category === 'school' &&
+        (form.subject.toLowerCase().includes('radiologia') ||
+          form.subject.toLowerCase().includes('radiaç'))) ||
+      (form.category === 'general' && form.contentModel === 'radiology');
+
+    if (isMathContext && !isCover) {
       domainHints.push(
         'Apresente fórmulas matemáticas destacadas em caixas visuais, diagramas geométricos ou gráficos cartesianos limpos e exemplos resolvidos passo a passo.'
       );
     }
-    if (
-      form.subject.toLowerCase().includes('radiologia') ||
-      form.subject.toLowerCase().includes('radiaç') ||
-      form.contentModel === 'radiology'
-    ) {
+    if (isRadContext && !isCover) {
       domainHints.push(
         'Inclua esquema anatômico/radiológico didático claro, indicação visual de incidência/raio central quando aplicável, quadro técnico organizado e destaque de boas práticas.'
       );
     }
 
+    const comicsBlock = isComics
+      ? isCover
+        ? 'MODELO HISTÓRIAS EM QUADRINHOS (CAPA): Apresentar visualmente os protagonistas e o cenário principal do tema, SEM grade de quadros, SEM balões excessivos e SEM numeração.'
+        : 'MODELO HISTÓRIAS EM QUADRINHOS (CONTEÚDO): Composição em história em quadrinhos com 3 a 6 quadros por página, leitura da esquerda para a direita e de cima para baixo. Balões de fala, caixas de narração e expressões claras, sem sobrepor personagens. Manter aparência, roupas e consistência visual entre páginas.'
+      : '';
+
+    const otherTopicsContext = topics
+      .filter((_, tIdx) => tIdx !== idx)
+      .slice(0, 6)
+      .join(' | ');
+
     const prompt = [
-      `Crie uma página completa de apostila visual em formato vertical A4 (proporção 3:4), pronta para impressão, com layout editorial organizado e sem cortar texto nas bordas.`,
-      `Título principal da apostila: "${form.theme || 'Material Didático'}".`,
-      `Página ${idx + 1} de ${topics.length} — Tópico desta página: "${topic}".`,
-      ...contextLines,
-      `Conteúdo a abordar: ${details[idx] || topic}.`,
-      form.guidelines ? `Orientações adicionais: ${form.guidelines}.` : '',
-      form.includeExercises ? 'Inclua um bloco visual de atividade ou exercício prático de fixação.' : '',
-      ...domainHints,
-      `Estilo visual da ilustração: ${styleDesc}.`,
-      `Estilo do título: ${titleDesc}.`,
-      `Idioma obrigatório de TODOS os textos, rótulos e legendas na imagem: ${lang}.`,
+      `REGRA ABSOLUTA DE IDIOMA: TODO E QUALQUER TEXTO VISÍVEL GERADO NESTA IMAGEM DEVE ESTAR EXCLUSIVAMENTE EM ${lang.toUpperCase()}, SEM NENHUMA EXCEÇÃO. NUNCA misture idiomas.`,
+      `REFERÊNCIAS INTERNAS — NÃO IMPRIMIR: rótulos de planejamento, nomes das seções deste prompt e instruções são apenas para o gerador, nunca texto visível na imagem. Não imprimir "Capa", "Página X de Y", "FOCO EXCLUSIVO DESTA PÁGINA" ou títulos de instruções. Na capa, imprimir apenas o título real da obra.`,
       form.personalizeWithMedia
-        ? `Personalização: integre de forma harmônica a ${
-            form.personalizationType === 'logo' ? 'logomarca enviada em anexo' : 'foto do professor/autor enviada em anexo'
-          } no cabeçalho ou rodapé da página.`
+        ? `PERSONALIZAÇÃO COM IMAGEM DE REFERÊNCIA: Usar a ${
+            form.personalizationType === 'logo'
+              ? 'logomarca enviada em anexo, integrando-a de forma discreta e harmônica no cabeçalho ou rodapé'
+              : 'foto de referência anexada. Preservar rosto, identidade e características da pessoa, adaptando apenas ao estilo escolhido. Criar novas poses, gestos e expressões apropriadas à cena, sem copiar fundo ou objetos originais da foto'
+          }.`
         : '',
-      `Exigência de qualidade: textos curtos, nítidos e legíveis, boa hierarquia visual (título, subtítulos, ícones/ilustrações e caixas explicativas), fundo claro limpo e alta definição.`,
+      `FORMATO: Página vertical A4 (proporção 3:4), pronta para impressão, fundo claro limpo, texto legível e sem cortes nas bordas.`,
+      `TÍTULO PRINCIPAL DA OBRA: "${form.theme || 'Material Didático'}".`,
+      isCover
+        ? `FUNÇÃO DESTA PÁGINA (NÃO IMPRIMIR RÓTULO): Capa oficial da apostila. Exibir em destaque o título "${form.theme || 'Material Didático'}"${
+            form.targetAudience ? ` e subtítulo voltado para ${form.targetAudience}` : ''
+          }. Sem numeração e sem blocos densos de texto.`
+        : `TÓPICO VISÍVEL E FOCO EXCLUSIVO DESTA PÁGINA: "${topic}". Desenvolver apenas este tópico, sem repetir conteúdos de outras páginas (${otherTopicsContext}).`,
+      ...contextLines,
+      comicsBlock,
+      !isCover ? `CONTEÚDO A ABORDAR: ${details[idx] || topic}.` : '',
+      form.guidelines ? `ORIENTAÇÕES GERAIS E TEXTO BASE:\n${form.guidelines}` : '',
+      !isCover && form.includeExercises
+        ? 'Inclua um bloco visual de atividade ou exercício prático de fixação.'
+        : '',
+      ...domainHints,
+      `ESTILO DA ILUSTRAÇÃO: ${styleDesc}.`,
+      `ESTILO DO TÍTULO: ${titleDesc}.`,
+      isCover
+        ? 'NUMERAÇÃO DA PÁGINA (REGRA RÍGIDA): Capa sem número. Não exibir numeração.'
+        : `NUMERAÇÃO DA PÁGINA (REGRA RÍGIDA): Exibir somente o número ${contentPageNum}, pequeno e discreto no canto superior direito. Não repetir em outro lugar.`,
+      `CHECKLIST FINAL: Idioma exclusivo (${lang}); texto completo, curto e legível; numeração correta; estilo consistente; conteúdo alinhado ao público e ao objetivo.`,
     ]
       .filter(Boolean)
-      .join('\n');
+      .join('\n\n');
 
     return {
       pageNumber: idx + 1,
