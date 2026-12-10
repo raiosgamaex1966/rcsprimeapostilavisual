@@ -188,7 +188,12 @@ export const ApostilaPage: React.FC<ApostilaPageProps> = ({
               .filter(Boolean)
               .slice(0, form.pageCount);
             if (lines.length > 0) {
-              updateForm('pageTopicsText', lines.join('\n'));
+              const details = suggestPageDetailsLocal(lines, form);
+              setForm((prev) => ({
+                ...prev,
+                pageTopicsText: lines.join('\n'),
+                pageDetails: details,
+              }));
               setManualPlan(true);
               setPlanningLoading(false);
               return;
@@ -197,24 +202,52 @@ export const ApostilaPage: React.FC<ApostilaPageProps> = ({
         }
       }
       const topics = suggestPageTopicsLocal(form);
-      updateForm('pageTopicsText', topics.join('\n'));
+      const details = suggestPageDetailsLocal(topics, form);
+      setForm((prev) => ({
+        ...prev,
+        pageTopicsText: topics.join('\n'),
+        pageDetails: details,
+      }));
       setManualPlan(true);
     } finally {
       setPlanningLoading(false);
     }
   };
 
-  const handleGenerateDetails = () => {
-    const topics = form.pageTopicsText
+  const handleOpenManualPlan = () => {
+    const currentTopics = form.pageTopicsText
       .split('\n')
       .map((l) => l.trim())
       .filter(Boolean);
-    const list = topics.length > 0 ? topics : suggestPageTopicsLocal(form);
-    if (topics.length === 0) {
-      updateForm('pageTopicsText', list.join('\n'));
+    const count = Math.max(1, form.pageCount || 8);
+    if (currentTopics.length === 0) {
+      const emptyTopics = Array.from({ length: count }, (_, i) =>
+        i === 0 ? `Capa: ${form.theme.trim() || 'Minha Apostila'}` : `Página ${i + 1}`
+      );
+      const emptyDetails = Array.from({ length: count }, () => '');
+      setForm((prev) => ({
+        ...prev,
+        pageTopicsText: emptyTopics.join('\n'),
+        pageDetails: emptyDetails,
+      }));
     }
-    const details = suggestPageDetailsLocal(list, form);
-    updateForm('pageDetails', details);
+    setManualPlan(true);
+  };
+
+  const handleUpdatePageCard = (idx: number, field: 'title' | 'detail', value: string) => {
+    const topics = form.pageTopicsText.split('\n');
+    const details = [...form.pageDetails];
+    while (topics.length <= idx) topics.push('');
+    while (details.length <= idx) details.push('');
+
+    if (field === 'title') topics[idx] = value;
+    else details[idx] = value;
+
+    setForm((prev) => ({
+      ...prev,
+      pageTopicsText: topics.join('\n'),
+      pageDetails: details,
+    }));
   };
 
   const handleGenerateAllPrompts = () => {
@@ -891,7 +924,7 @@ export const ApostilaPage: React.FC<ApostilaPageProps> = ({
                     </button>
                     <button
                       type="button"
-                      onClick={() => setManualPlan(true)}
+                      onClick={handleOpenManualPlan}
                       className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold text-sm cursor-pointer"
                     >
                       <span>Definir manualmente</span>
@@ -901,42 +934,54 @@ export const ApostilaPage: React.FC<ApostilaPageProps> = ({
                   {(manualPlan || form.pageTopicsText.length > 0) && (
                     <div className="space-y-3 pt-2">
                       <div className="flex items-center justify-between">
-                        <label className="text-sm font-semibold text-slate-700">
-                          Tópicos das páginas — um por linha
-                        </label>
-                        <span className="text-xs font-semibold text-[#6633d9]">
-                          {topicLinesCount} página(s) definida(s)
+                        <div>
+                          <p className="text-sm font-bold text-slate-900">
+                            Planeje o conteúdo de cada página
+                          </p>
+                          <p className="text-xs text-slate-500">
+                            Defina tópicos diferentes para evitar conteúdo repetido e personalize cada página abaixo.
+                          </p>
+                        </div>
+                        <span className="text-xs font-semibold text-[#6633d9] shrink-0">
+                          {topicLinesCount} página(s)
                         </span>
                       </div>
-                      <textarea
-                        rows={6}
-                        value={form.pageTopicsText}
-                        onChange={(e) => updateForm('pageTopicsText', e.target.value)}
-                        placeholder={'Página 1: Capa e Introdução\nPágina 2: Conceitos Básicos...'}
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#6633d9]/30"
-                      />
-                      <button
-                        type="button"
-                        onClick={handleGenerateDetails}
-                        className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer"
-                      >
-                        <Wand2 className="w-3.5 h-3.5" />
-                        <span>Gerar o que abordar em cada página</span>
-                      </button>
 
-                      {form.pageDetails.length > 0 && (
-                        <div className="space-y-2 pt-2">
-                          {form.pageDetails.map((det, idx) => (
-                            <div
-                              key={idx}
-                              className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700"
-                            >
-                              <span className="font-bold text-[#6633d9]">Pág. {idx + 1}:</span>{' '}
-                              {det}
+                      <div className="space-y-3">
+                        {form.pageTopicsText.split('\n').map((topicTitle, idx) => (
+                          <div
+                            key={idx}
+                            className="p-4 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-2.5"
+                          >
+                            <label className="block text-xs font-bold text-slate-800">
+                              {idx === 0 && /^capa\b/i.test(topicTitle.trim())
+                                ? 'Página 1 — Capa'
+                                : `Página ${idx + 1}`}
+                            </label>
+                            <input
+                              type="text"
+                              value={topicTitle}
+                              onChange={(e) => handleUpdatePageCard(idx, 'title', e.target.value)}
+                              placeholder={idx === 0 ? 'Capa' : `Título da página ${idx + 1}`}
+                              className="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-[#6633d9]/30"
+                            />
+                            <div>
+                              <label className="block text-xs font-semibold text-slate-600 mb-1">
+                                O que abordar nesta página (opcional)
+                              </label>
+                              <textarea
+                                rows={3}
+                                value={form.pageDetails[idx] || ''}
+                                onChange={(e) =>
+                                  handleUpdatePageCard(idx, 'detail', e.target.value)
+                                }
+                                placeholder="Descreva cenas, tópicos ou orientações específicas desta página..."
+                                className="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-xs text-slate-700 leading-relaxed focus:outline-none focus:ring-2 focus:ring-[#6633d9]/30"
+                              />
                             </div>
-                          ))}
-                        </div>
-                      )}
+                          </div>
+                        ))}
+                      </div>
                     </div>
                   )}
                 </div>

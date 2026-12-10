@@ -201,7 +201,26 @@ export function suggestPageTopicsLocal(form: BookletFormState): string[] {
 
 export function suggestPageDetailsLocal(topics: string[], form: BookletFormState): string[] {
   const theme = form.theme.trim() || 'Tema';
+  const isComics = form.category === 'general' && form.contentModel === 'comics';
+
   return topics.map((topic, idx) => {
+    if (idx === 0 && /^capa\b/i.test(topic.trim())) {
+      if (isComics) {
+        return `Capa da história ${theme}: apresentar visualmente os protagonistas e o ambiente principal, sem grade de quadros e sem numeração.`;
+      }
+      return `Capa oficial da apostila ${theme}${
+        form.targetAudience ? ` voltada para ${form.targetAudience}` : ''
+      }, com título em destaque e ilustração principal limpa, sem numeração.`;
+    }
+
+    if (isComics) {
+      const narrativeIdx = idx;
+      const totalNarrative = Math.max(1, topics.length - 1);
+      return `Página narrativa ${narrativeIdx} de ${totalNarrative} sobre ${theme}. Avançar a história com 3 a 6 quadros, cenas e diálogos claros em balões de fala${
+        form.guidelines ? `, aplicando as orientações: ${form.guidelines.slice(0, 260)}` : ''
+      }.`;
+    }
+
     const base = `Abordar "${topic}" com linguagem clara para ${
       form.category === 'school'
         ? `${form.educationLevel}${form.grade ? ` (${form.grade})` : ''}`
